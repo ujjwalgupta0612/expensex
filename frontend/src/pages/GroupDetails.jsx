@@ -14,12 +14,10 @@ const GroupDetails = () => {
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [paidBy, setPaidBy] = useState("");
+  const [memberEmail, setMemberEmail] = useState("");
   const [sortBy, setSortBy] = useState("newest");
 
-  useEffect(() => {
-    fetchData();
-  }, [id]);
-
+  /* collect data */
   const fetchData = async () => {
     try {
       const groupRes = await api.get(`/groups/${id}`);
@@ -38,6 +36,27 @@ const GroupDetails = () => {
     }
   };
 
+  useEffect(() => {
+    fetchData();
+  }, [id]);
+
+  /* add member */
+  const addMember = async (e) => {
+    e.preventDefault();
+    if (!memberEmail) return;
+
+    try {
+      await api.put(`/groups/${id}/add-member`, {
+        email: memberEmail
+      });
+      setMemberEmail("");
+      fetchData();
+    } catch (err) {
+      alert("User not found or already added.");
+    }
+  };
+
+  /* add expense */
   const addExpense = async (e) => {
     e.preventDefault();
     if (!description || !amount || !paidBy) return;
@@ -54,7 +73,7 @@ const GroupDetails = () => {
     fetchData();
   };
 
-  /* paid nby name */
+  /* paid by Name */
   const getPaidByName = (exp) => {
     const paidId =
       typeof exp.paidBy === "object"
@@ -68,7 +87,7 @@ const GroupDetails = () => {
     return member ? member.name : "Unknown";
   };
 
-  /* sorting order by new */
+  /* Sorting */
   const sortedExpenses = [...expenses].sort((a, b) => {
     if (sortBy === "newest")
       return new Date(b.createdAt) - new Date(a.createdAt);
@@ -81,7 +100,7 @@ const GroupDetails = () => {
     return 0;
   });
 
-  /* export in csv format */
+  /* export expenses in CSV format */
   const exportCSV = () => {
     const rows = [["Description", "Amount", "Paid By", "Date"]];
 
@@ -109,14 +128,12 @@ const GroupDetails = () => {
     const link = document.createElement("a");
     link.href = encodeURI(csvContent);
     link.download = "group-report.csv";
-    document.body.appendChild(link);
     link.click();
   };
 
-  /* export in pdf format */
+  /* export expenses in pdf format */
   const exportPDF = () => {
     const doc = new jsPDF();
-
     doc.text(`Group: ${group?.name}`, 20, 20);
     doc.text("Expenses:", 20, 30);
 
@@ -151,6 +168,7 @@ const GroupDetails = () => {
     doc.save("group-report.pdf");
   };
 
+  /* render */
   return (
     <div style={{ padding: 40 }}>
       <button onClick={() => navigate("/dashboard")}>
@@ -158,6 +176,25 @@ const GroupDetails = () => {
       </button>
 
       <h2>{group?.name}</h2>
+
+      {/* MEMBERS */}
+      <h3>Members</h3>
+      {group?.members?.map((member) => (
+        <div key={member._id}>
+          {member.name} ({member.email})
+        </div>
+      ))}
+
+      <form onSubmit={addMember} style={{ marginTop: 10 }}>
+        <input
+          placeholder="User Email"
+          value={memberEmail}
+          onChange={(e) => setMemberEmail(e.target.value)}
+        />
+        <button type="submit">Add Member</button>
+      </form>
+
+      <hr />
 
       {/* ADD EXPENSE */}
       <h3>Add Expense</h3>
@@ -189,19 +226,18 @@ const GroupDetails = () => {
       <hr />
 
       {/* SORT */}
-      <div>
-        <label>Sort By: </label>
-        <select
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value)}
-        >
-          <option value="newest">Newest</option>
-          <option value="oldest">Oldest</option>
-          <option value="amount-high">Amount High → Low</option>
-          <option value="amount-low">Amount Low → High</option>
-        </select>
-      </div>
+      <label>Sort By: </label>
+      <select
+        value={sortBy}
+        onChange={(e) => setSortBy(e.target.value)}
+      >
+        <option value="newest">Newest</option>
+        <option value="oldest">Oldest</option>
+        <option value="amount-high">Amount High → Low</option>
+        <option value="amount-low">Amount Low → High</option>
+      </select>
 
+      {/* EXPENSES */}
       <h3>Expenses</h3>
       {sortedExpenses.map((exp) => (
         <div key={exp._id} style={{ marginBottom: 10 }}>
@@ -216,7 +252,7 @@ const GroupDetails = () => {
 
       <hr />
 
-      {/* Summary by per member */}
+      {/* PER MEMBER SUMMARY */}
       <h3>Per Member Summary</h3>
       {group?.members?.map((member) => {
         let paid = 0;
@@ -228,10 +264,7 @@ const GroupDetails = () => {
               ? exp.paidBy._id
               : exp.paidBy;
 
-          if (
-            paidId?.toString() ===
-            member._id.toString()
-          ) {
+          if (paidId?.toString() === member._id.toString()) {
             paid += exp.amount;
           }
 
@@ -273,20 +306,22 @@ const GroupDetails = () => {
 
       <hr />
 
+      {/* SETTLEMENT */}
       <h3>Settlement</h3>
-      {balance?.settlements?.map((s, i) => (
-        <div key={i}>
-          {s.from} owes {s.to} $
-          {s.amount.toFixed(2)}
-        </div>
-      ))}
+      {balance?.settlements?.length === 0 ? (
+        <div>All settled up - Yeh!!!! </div>
+      ) : (
+        balance?.settlements?.map((s, i) => (
+          <div key={i}>
+            {s.from} owes {s.to} ${s.amount.toFixed(2)}
+          </div>
+        ))
+      )}
 
       <hr />
 
       <button onClick={exportCSV}>Export CSV</button>
-      <button onClick={exportPDF}>
-        Export PDF
-      </button>
+      <button onClick={exportPDF}>Export PDF</button>
     </div>
   );
 };
